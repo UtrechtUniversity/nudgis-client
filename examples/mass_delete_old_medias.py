@@ -578,13 +578,24 @@ def _delete_medias(ngc: NudgisClient, medias: list[dict], apply: bool = False):
         )
 
 
+# The palette is chosen to stay distinguishable for colour-blind users:
+# the three main categories use traditional primary colours (red, yellow,
+# blue), "viewed enough" uses black, and the seldom-seen "too old" skip
+# keeps its previous colour.
 STATUS_COLORS = {
-    'delete': '#dc2626',
-    'skip_added_after': '#2563eb',
+    'delete': '#ff0000',
+    'skip_added_after': '#0000ff',
     'skip_added_before': '#7c3aed',
-    'skip_views': '#ea580c',
-    'skip_categories': '#16a34a',
+    'skip_views': '#000000',
+    'skip_categories': '#ffff00',
 }
+
+
+def _contrast_text_color(bg: str) -> str:
+    """Pick a readable text colour (dark or white) for a given background colour."""
+    r, g, b = (int(bg[i:i + 2], 16) for i in (1, 3, 5))
+    luminance = 0.2126 * r + 0.7152 * g + 0.0722 * b
+    return '#1a1a1a' if luminance > 140 else '#ffffff'
 STATUS_LABELS = {
     'delete': 'To delete',
     'skip_added_after': 'Skipped — too recent',
@@ -689,7 +700,8 @@ def _generate_media_report(
             return ''
         total = sum(counts.values())
         badges = ''.join(
-            f'<span class="badge" style="background:{STATUS_COLORS[s]}" title="{STATUS_LABELS[s]}">{counts[s]}</span>'
+            f'<span class="badge" style="background:{STATUS_COLORS[s]};'
+            f'color:{_contrast_text_color(STATUS_COLORS[s])}" title="{STATUS_LABELS[s]}">{counts[s]}</span>'
             for s in STATUS_COLORS if s in counts
         )
         summary = (
@@ -698,7 +710,7 @@ def _generate_media_report(
         )
         parts = [f'<details>{summary}<div class="children">']
         for media in sorted(medias_by_parent.get(ch['oid'], []), key=lambda m: m['title'].lower()):
-            color = STATUS_COLORS.get(media['status'], '#000')
+            color = STATUS_COLORS.get(media['status'], '#888')
             url = f'{permalink_url}{media["oid"]}/iframe/'
             parts.append(
                 f'<ul class="medias"><li>'
@@ -723,7 +735,7 @@ def _generate_media_report(
     if orphans:
         items = []
         for media in sorted(orphans, key=lambda m: m['title'].lower()):
-            color = STATUS_COLORS.get(media['status'], '#000')
+            color = STATUS_COLORS.get(media['status'], '#888')
             url = f'{permalink_url}{media["oid"]}/iframe/'
             items.append(
                 f'<li><span class="dot" style="background:{color}"></span>'
@@ -741,8 +753,8 @@ def _generate_media_report(
     for record in records:
         overall[record['status']] = overall.get(record['status'], 0) + 1
     legend = ''.join(
-        f'<span style="background:{STATUS_COLORS[s]}">{STATUS_LABELS[s]} '
-        f'({overall.get(s, 0)})</span>'
+        f'<span style="background:{STATUS_COLORS[s]};color:{_contrast_text_color(STATUS_COLORS[s])}">'
+        f'{STATUS_LABELS[s]} ({overall.get(s, 0)})</span>'
         for s in STATUS_COLORS
     )
     prefix = '' if apply else '[Dry run] '

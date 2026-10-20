@@ -42,3 +42,4 @@ temp
 # Local text and HTML reports
 *.txt
 *.html
+!templates/*.html
